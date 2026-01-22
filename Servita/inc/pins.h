@@ -22,11 +22,12 @@ extern uint8_t PUMP1_ENABLE_PIN;
 extern uint8_t PUMP2_HIGH_PIN;
 extern uint8_t PUMP2_LOW_PIN;
 extern uint8_t PUMP2_ENABLE_PIN;
-extern uint8_t GANTRY_UP_PIN;
-extern uint8_t GANTRY_DOWN_PIN;
-extern uint8_t GANTRY_ENABLE_PIN;
-extern uint8_t LIMIT_SWITCH_TOP;
-extern uint8_t LIMIT_SWITCH_BOTTOM;
+extern uint8_t GANTRY_STEP_PIN;        // Stepper step pin (was GANTRY_UP_PIN)
+extern uint8_t GANTRY_DIR_PIN;         // Stepper direction pin (was GANTRY_DOWN_PIN)
+extern uint8_t GANTRY_ENABLE_PIN;      // Stepper enable pin
+extern uint8_t GANTRY_UART_RX;         // TMC2209 UART RX (ESP32 RX from driver)
+extern uint8_t GANTRY_UART_TX;         // TMC2209 UART TX (ESP32 TX to driver)
+extern uint8_t LIMIT_SWITCH_TOP;       // Top limit switch for homing
 
 void set_pins_based_on_board_version();
 

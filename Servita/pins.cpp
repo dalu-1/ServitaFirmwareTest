@@ -21,18 +21,19 @@ uint8_t PUMP1_ENABLE_PIN = 16;
 uint8_t PUMP2_HIGH_PIN = 15;
 uint8_t PUMP2_LOW_PIN = 13;
 uint8_t PUMP2_ENABLE_PIN = 12;
-uint8_t GANTRY_UP_PIN = 23;
-uint8_t GANTRY_DOWN_PIN = 19;
-uint8_t GANTRY_ENABLE_PIN = 18;
-uint8_t LIMIT_SWITCH_TOP = 34;
-uint8_t LIMIT_SWITCH_BOTTOM = 35;
+uint8_t GANTRY_STEP_PIN = 23;      // Stepper step pin (was GANTRY_UP_PIN)
+uint8_t GANTRY_DIR_PIN = 19;       // Stepper direction pin (was GANTRY_DOWN_PIN)
+uint8_t GANTRY_ENABLE_PIN = 18;    // Stepper enable pin
+uint8_t GANTRY_UART_RX = 35;       // TMC2209 UART RX (was LIMIT_SWITCH_BOTTOM)
+uint8_t GANTRY_UART_TX = 25;       // TMC2209 UART TX (new pin)
+uint8_t LIMIT_SWITCH_TOP = 34;     // Top limit switch for homing
 
 void set_pins_based_on_board_version() {
     String board_version = get_board_version();
 
     if (board_version == "v0.0") {
         SDA_PIN = 23;
-        GANTRY_UP_PIN = 21;
+        GANTRY_STEP_PIN = 21;  // Updated for stepper
 
         Serial.println("Using board v0.0 pin values.");
     } else if (board_version == "v1.0") {

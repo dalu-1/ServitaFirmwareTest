@@ -98,23 +98,33 @@ void start_pour(drink_t drink) {
     }
 
     drink_pour.drink = drink;
-    set_motor_state(&gantry, MOTOR_DOWN);
+
+    // Move stepper to descent position
+    move_stepper_to(gantry_descent_steps);
+
     set_board_color(
-        drink == DRINK1 ? RGB::POUR_DRINK_1_COLOR : 
+        drink == DRINK1 ? RGB::POUR_DRINK_1_COLOR :
         drink == DRINK2 ? RGB::POUR_DRINK_2_COLOR : RGB::POUR_DRINK_MIXED_COLOR
     );
     drink_pour.state = GANTRY_DECENDING;
     gantry_state = GANTRY_POURING;
-    Serial.printf("Starting pour for drink: %d\n", drink);
+    Serial.printf("Starting pour for drink: %d (descending to position %d steps)\n", drink, gantry_descent_steps);
 }
 
 void pour_seq_loop() {
-    if (lockout)        return;
+    if (lockout) return;
 
     switch (drink_pour.state) {
         case GANTRY_DECENDING:
-            if (digitalRead(LIMIT_SWITCH_BOTTOM) == LOW) {
+            // Check if stepper has reached target position or stallGuard triggered
+            if (stepper_at_target() || stallguard_triggered) {
+                set_motor_state(&gantry, MOTOR_OFF);
                 drink_pour.pour_start_time = (uint64_t) millis();
+
+                if (stallguard_triggered) {
+                    Serial.printf("StallGuard triggered at position %d (target was %d)\n",
+                                  gantry.current_position, gantry.target_position);
+                }
 
                 if (is_button_pressed(BUTTON1) || is_button_pressed(BUTTON2)) {
                     Serial.println("Button based pour cancel detected. Aborting pour...");
@@ -122,12 +132,13 @@ void pour_seq_loop() {
                     break;
                 }
 
-                if (drink_pour.drink != DRINK2)             set_motor_state(&pump1, MOTOR_ON);
-                if (drink_pour.drink != DRINK1)             set_motor_state(&pump2, MOTOR_ON);
+                if (drink_pour.drink != DRINK2) set_motor_state(&pump1, MOTOR_ON);
+                if (drink_pour.drink != DRINK1) set_motor_state(&pump2, MOTOR_ON);
                 drink_pour.state = POURING;
-                Serial.println("Gantry down all done switching to pouring.");
-            } else {
-                set_motor_state(&gantry, MOTOR_DOWN);
+                Serial.println("Gantry descent complete, switching to pouring.");
+
+                // Reset stallGuard flag
+                stallguard_triggered = false;
             }
             break;
         case POURING: {
@@ -136,7 +147,7 @@ void pour_seq_loop() {
                 case DRINK1:
                     if (pour_time >= drink1_pour_size) {
                         set_motor_state(&pump1, MOTOR_OFF);
-                        set_motor_state(&gantry, MOTOR_UP);
+                        move_stepper_to(0);  // Return to home
                         drink_pour.state = GANTRY_ASCENDING;
                         Serial.println("Pouring complete switching to gantry up.");
                     }
@@ -144,7 +155,7 @@ void pour_seq_loop() {
                 case DRINK2:
                     if (pour_time >= drink2_pour_size) {
                         set_motor_state(&pump2, MOTOR_OFF);
-                        set_motor_state(&gantry, MOTOR_UP);
+                        move_stepper_to(0);  // Return to home
                         drink_pour.state = GANTRY_ASCENDING;
                         Serial.println("Pouring complete switching to gantry up.");
                     }
@@ -153,11 +164,11 @@ void pour_seq_loop() {
                     bool pump1_done = pour_time >= mixed1_pour_size;
                     bool pump2_done = pour_time >= mixed2_pour_size;
 
-                    if (pump1_done)     set_motor_state(&pump1, MOTOR_OFF);
-                    if (pump2_done)     set_motor_state(&pump2, MOTOR_OFF);
+                    if (pump1_done) set_motor_state(&pump1, MOTOR_OFF);
+                    if (pump2_done) set_motor_state(&pump2, MOTOR_OFF);
 
                     if (pump1_done && pump2_done) {
-                        set_motor_state(&gantry, MOTOR_UP);
+                        move_stepper_to(0);  // Return to home
                         drink_pour.state = GANTRY_ASCENDING;
                         Serial.println("Pouring complete switching to gantry up.");
                     }
@@ -166,13 +177,15 @@ void pour_seq_loop() {
             break;
         }
         case GANTRY_ASCENDING:
-            if (digitalRead(LIMIT_SWITCH_TOP) == LOW) {
+            if (digitalRead(LIMIT_SWITCH_TOP) == LOW || stepper_at_target()) {
+                set_motor_state(&gantry, MOTOR_OFF);
+                if (digitalRead(LIMIT_SWITCH_TOP) == LOW) {
+                    gantry.current_position = 0;  // Reset position if limit switch hit
+                }
                 drink_pour.state = IDLE;
                 gantry_state = GANTRY_NONE;
                 set_board_color(hosted_locally ? RGB::LOCAL_WEBSERVER_COLOR : RGB::EXTERNAL_WEBSERVER_COLOR);
-                Serial.println("Gantry up all done switching to idle.");
-            } else {
-                set_motor_state(&gantry, MOTOR_UP);
+                Serial.println("Gantry ascent complete, switching to idle.");
             }
             break;
         case IDLE:
@@ -188,10 +201,10 @@ void abort_pour() {
 
     set_motor_state(&pump1, MOTOR_OFF);
 
-    if (expansion_type == DUO_BOARD)        set_motor_state(&pump2, MOTOR_OFF);
+    if (expansion_type == DUO_BOARD) set_motor_state(&pump2, MOTOR_OFF);
 
     if (!lockout) {
-        set_motor_state(&gantry, MOTOR_UP);
+        move_stepper_to(0);  // Return to home
         drink_pour.state = GANTRY_ASCENDING;
         set_board_color(hosted_locally ? RGB::LOCAL_WEBSERVER_COLOR : RGB::EXTERNAL_WEBSERVER_COLOR);
     } else {

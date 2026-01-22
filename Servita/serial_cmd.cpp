@@ -39,7 +39,30 @@ serial_command_t serial_commands[] = {
     {"saveExpansionType", handle_save_expansion_type},
     {"setBoardLed", handle_set_board_led},
     {"version", [](String params){ Serial.printf("Software version: %s\n", SOFTWARE_VERSION); }},
-    {"unfryLedArray", [](String parms){ unfry_led_array(); }}
+    {"unfryLedArray", [](String parms){ unfry_led_array(); }},
+    {"getGantrySteps", [](String params){
+        Serial.printf("Gantry descent steps: %d\n", gantry_descent_steps);
+        Serial.printf("Current position: %d steps from home\n", gantry.current_position);
+    }},
+    {"setGantrySteps", [](String params){
+        int steps = params.toInt();
+        if (steps > 0 && steps < 10000) {
+            save_gantry_config(steps);
+            Serial.printf("Gantry descent steps set to: %d\n", steps);
+        } else {
+            Serial.println("Invalid step count (must be 1-9999)");
+        }
+    }},
+    {"home", [](String params){ home_gantry(); }},
+    {"getStepperStatus", [](String params){
+        Serial.printf("Stepper Status:\n");
+        Serial.printf("  Current Position: %d\n", gantry.current_position);
+        Serial.printf("  Target Position: %d\n", gantry.target_position);
+        Serial.printf("  Motor State: %s\n", MOTOR_STATE_TO_STRING(gantry.state));
+        Serial.printf("  Gantry State: %d\n", gantry_state);
+        Serial.printf("  Descent Steps: %d\n", gantry_descent_steps);
+        Serial.printf("  At Target: %s\n", stepper_at_target() ? "Yes" : "No");
+    }}
 };
 
 // Number of commands
